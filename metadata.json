@@ -1,0 +1,6 @@
+{
+  "name": "Starlight Birthday Surprise",
+  "description": "An interactive 3D magical birthday story experience with secret passcode entrance, wish collection, 3D candle-blowing cake, scratch surprise, love letter, sky lanterns, and full customization.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
