@@ -358,10 +358,45 @@ class BirthdayAudioEngine {
     });
   }
 
+  public playBalloonPop(index = 0) {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.sfxGain || this.isMuted) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340 + index * 45, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.09);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    osc.connect(gain);
+    gain.connect(this.sfxGain);
+    osc.start(now);
+    osc.stop(now + 0.11);
+
+    this.playSfxTone(660 + index * 90, 0.25, 'triangle', 0.14, 0.04);
+  }
+
   public playLanternRelease() {
     this.playSfxTone(392, 0.4, 'sine', 0.15, 0);
     this.playSfxTone(587.33, 0.55, 'sine', 0.14, 0.08);
     this.playSfxTone(783.99, 0.7, 'triangle', 0.12, 0.18);
+  }
+
+  public playGiftTap(tapNumber = 1) {
+    const base = tapNumber === 1 ? 587.33 : tapNumber === 2 ? 739.99 : 880;
+    this.playSfxTone(base, 0.24, 'sine', 0.18, 0);
+    this.playSfxTone(base * 1.25, 0.34, 'triangle', 0.14, 0.055);
+  }
+
+  public playGiftOpen() {
+    const chord = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    chord.forEach((freq, idx) => {
+      this.playSfxTone(freq, 0.85, idx % 2 === 0 ? 'sine' : 'triangle', 0.17, idx * 0.075);
+    });
+    // High golden shimmer tail
+    this.playSfxTone(1975.53, 0.65, 'sine', 0.11, 0.48);
+    this.playSfxTone(2093.0, 0.75, 'sine', 0.11, 0.58);
   }
 
   public dispose() {

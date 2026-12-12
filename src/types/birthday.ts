@@ -2,11 +2,15 @@ export type SceneId =
   | 'entrance'
   | 'countdown'
   | 'reveal'
+  | 'greetingCard'
+  | 'balloons'
   | 'wishes'
   | 'cake'
   | 'gift'
   | 'letter'
-  | 'lanterns';
+  | 'lanterns'
+  | 'oneLastThing'
+  | 'finalBirthday';
 
 export type MusicTheme = 'acoustic' | 'musicbox' | 'pad' | 'custom';
 
@@ -23,6 +27,11 @@ export interface BirthdayConfig {
   passcode: string; // 4-digit numeric string
   passcodeEnabled: boolean;
   revealSubtitle: string;
+  greetingSubtitle: string;
+  greetingQuestion: string;
+  greetingYesMessage: string;
+  balloonMiniMessages: [string, string, string, string];
+  balloonFinalMessage: string;
   personalMessage: string;
   giftHeadline: string;
   giftNote: string;
@@ -46,26 +55,44 @@ export function getDefaultFutureDateString(daysAhead = 5): string {
  * Edit the values below directly in code to personalize your birthday surprise.
  */
 export const BIRTHDAY_CONFIG: BirthdayConfig = {
-  recipientName: 'My Love',
-  senderName: 'Yours Forever',
+  recipientName: 'Madhu',
+  senderName: 'Your Special Someone',
   birthdayDate: getDefaultFutureDateString(5),
   passcode: '1215',
   passcodeEnabled: true,
   revealSubtitle: 'Another trip around the sun',
+  greetingSubtitle: 'Wishing the sweetest soul a day wrapped in warmth, laughter, and love.',
+  greetingQuestion: "Are you excited for what's next?",
+  greetingYesMessage:
+    'Yay! Keep smiling just like that — your next little surprise is waiting right ahead.',
+  balloonMiniMessages: [
+    'You bring sunshine into every ordinary day.',
+    'are the reason my heart feels so at home.',
+    'so deeply loved, today and always.',
+    'special in every little way you do not even notice.',
+  ],
+  balloonFinalMessage:
+    'Every single moment with you feels like magic. Ready for your next birthday surprise?',
   personalMessage:
     'May every candle you blow out today turn into a dream come true tomorrow. You light up my whole world.',
   giftHeadline: 'YOU ARE SO SPECIAL',
   giftNote:
     'Redeemable for one unforgettable candlelit dinner, stargazing drive, and endless warm hugs — anytime you wish.',
-  romanticLetter: `To my favourite person,
+  romanticLetter: `Dear {{NAME}},
 
-Every moment with you is a beautiful memory.
+Happy Birthday to someone truly special! 🥰
 
-I hope your birthday brings endless happiness, wonderful surprises, and everything your heart wishes for.
+You are Always There, Kind Heart, Super Loyal, and I'm so grateful to have you in my life.
 
-Thank you for making life more beautiful.
+You bring so much warmth and sweetness into my life. Every moment with you is precious.
 
-Happy Birthday, my love. ❤️`,
+On your special day, I wish you all the happiness, love, and joy that you deserve. May this year bring you even more beautiful moments and wonderful memories.
+
+Here's to celebrating you today and always! 🎉
+
+With love and best wishes,
+
+Your Special Someone 💝`,
   finaleMessage:
     'No matter how many birthdays come and go, my favorite place in the universe will always be right beside you.',
   musicTheme: 'acoustic',

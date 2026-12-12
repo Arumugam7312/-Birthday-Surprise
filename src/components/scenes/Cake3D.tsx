@@ -78,10 +78,18 @@ function SceneEnvironment() {
  * Keeps the entire 3-tier cake + pedestal + full candle flames framed cleanly
  * across mobile portrait, tablet, laptop, and desktop viewports without clipping.
  */
-function ResponsiveCameraRig({ isSoftwareGl }: { isSoftwareGl: boolean }) {
+function ResponsiveCameraRig({
+  isSoftwareGl,
+  celebrating,
+}: {
+  isSoftwareGl: boolean;
+  celebrating: boolean;
+}) {
   const { camera, size } = useThree();
   const initializedRef = useRef(false);
   const lastDistRef = useRef(6.8);
+  const userInteractedRef = useRef(false);
+  const targetVec = useMemo(() => new THREE.Vector3(0, 0.32, 0), []);
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera;
@@ -89,25 +97,35 @@ function ResponsiveCameraRig({ isSoftwareGl }: { isSoftwareGl: boolean }) {
     const vFovRad = THREE.MathUtils.degToRad(persp.fov);
     const tanHalfV = Math.tan(vFovRad / 2);
 
-    // Cake + pedestal + flames + smoke headroom spans ~4.4 vertical units and ~4.3 horizontal units
     const distForHeight = 2.28 / tanHalfV;
     const distForWidth = 2.22 / (tanHalfV * aspect);
     const idealDist = Math.max(6.4, distForHeight, distForWidth);
 
     if (!initializedRef.current) {
       persp.position.set(0, 1.38, idealDist);
-      persp.lookAt(0, 0.32, 0);
+      persp.lookAt(targetVec);
       persp.updateProjectionMatrix();
       initializedRef.current = true;
       lastDistRef.current = idealDist;
     } else if (Math.abs(idealDist - lastDistRef.current) > 0.25) {
-      // Scale distance smoothly if viewport resizes across mobile/tablet/desktop breakpoints
-      const dir = persp.position.clone().sub(new THREE.Vector3(0, 0.32, 0)).normalize();
-      persp.position.copy(new THREE.Vector3(0, 0.32, 0).addScaledVector(dir, idealDist));
+      const dir = persp.position.clone().sub(targetVec).normalize();
+      persp.position.copy(targetVec.clone().addScaledVector(dir, idealDist));
       persp.updateProjectionMatrix();
       lastDistRef.current = idealDist;
     }
-  }, [camera, size.width, size.height]);
+  }, [camera, size.width, size.height, targetVec]);
+
+  useFrame((_, delta) => {
+    if (!celebrating || userInteractedRef.current) return;
+    const dt = Math.min(delta, 0.05);
+    const targetDist = lastDistRef.current * 1.07;
+    const currentDist = camera.position.distanceTo(targetVec);
+    if (Math.abs(targetDist - currentDist) > 0.02) {
+      const nextDist = THREE.MathUtils.damp(currentDist, targetDist, 2.2, dt);
+      const dir = camera.position.clone().sub(targetVec).normalize();
+      camera.position.copy(targetVec.clone().addScaledVector(dir, nextDist));
+    }
+  });
 
   return (
     <OrbitControls
@@ -120,6 +138,9 @@ function ResponsiveCameraRig({ isSoftwareGl }: { isSoftwareGl: boolean }) {
       maxPolarAngle={Math.PI / 2.08}
       enableDamping={!isSoftwareGl}
       dampingFactor={0.06}
+      onStart={() => {
+        userInteractedRef.current = true;
+      }}
     />
   );
 }
@@ -291,7 +312,7 @@ export function Cake3D({
   return (
     <>
       <SceneEnvironment />
-      <ResponsiveCameraRig isSoftwareGl={isSoftwareGl} />
+      <ResponsiveCameraRig isSoftwareGl={isSoftwareGl} celebrating={celebrating} />
 
       {/* Three-Point Lighting */}
       <hemisphereLight args={['#c4b5fd', '#2e1065', 0.85]} />

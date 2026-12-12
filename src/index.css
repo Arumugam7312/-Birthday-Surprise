@@ -98,6 +98,28 @@
   animation: shake 0.38s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
 }
 
+@keyframes floatHeartUp {
+  0% {
+    transform: translateY(0) translateX(0) scale(0.92);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--heart-opacity, 0.55);
+  }
+  85% {
+    opacity: var(--heart-opacity, 0.55);
+  }
+  100% {
+    transform: translateY(-105vh) translateX(var(--heart-drift, 14px)) scale(1.06);
+    opacity: 0;
+  }
+}
+
+.animate-heart-up {
+  animation: floatHeartUp var(--heart-duration, 10s) linear infinite;
+  animation-delay: var(--heart-delay, 0s);
+}
+
 /* Custom subtle scrollbars for letter & customizer panels */
 .custom-scrollbar::-webkit-scrollbar {
   width: 5px;

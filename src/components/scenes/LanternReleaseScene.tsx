@@ -1,14 +1,11 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
-import { Flame, RotateCcw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
+import { Flame } from 'lucide-react';
 import { audioEngine } from '../../utils/audioEngine';
 import type { BurstKind } from '../ParticleEffects';
 
 interface LanternReleaseSceneProps {
-  recipientName: string;
-  senderName: string;
-  finaleMessage: string;
-  onReplay: () => void;
+  onComplete: () => void;
   onBurst: (kind: BurstKind, x?: number, y?: number, count?: number) => void;
 }
 
@@ -27,52 +24,84 @@ const SKY_LANTERNS: SkyLantern[] = [
 ];
 
 export function LanternReleaseScene({
-  recipientName,
-  senderName,
-  finaleMessage,
-  onReplay,
+  onComplete,
   onBurst,
 }: LanternReleaseSceneProps) {
+  const prefersReducedMotion = useReducedMotion();
   const [releasedIds, setReleasedIds] = useState<number[]>([]);
   const [activeWhisper, setActiveWhisper] = useState<string>('');
+  const [isCompleting, setIsCompleting] = useState(false);
+
+  const timersRef = useRef<number[]>([]);
+  const transitionStartedRef = useRef(false);
+  const autoReleasingRef = useRef(false);
 
   const allReleased = releasedIds.length >= SKY_LANTERNS.length;
 
+  // Clean up any scheduled timers if user exits early
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach((id) => window.clearTimeout(id));
+      timersRef.current = [];
+    };
+  }, []);
+
+  // Once all 4 lanterns are released, let them finish floating into the night sky,
+  // trigger a subtle golden sparkle, then transition smoothly to "One Last Thing..."
+  useEffect(() => {
+    if (!allReleased || transitionStartedRef.current) return;
+    transitionStartedRef.current = true;
+    setIsCompleting(true);
+
+    const sparkleDelay = prefersReducedMotion ? 400 : 1800;
+    const transitionDelay = prefersReducedMotion ? 900 : 3400;
+
+    const sparkleTimer = window.setTimeout(() => {
+      audioEngine.playUnlockChime();
+      onBurst('gold', window.innerWidth / 2, window.innerHeight * 0.36, 36);
+    }, sparkleDelay);
+
+    const completeTimer = window.setTimeout(() => {
+      onComplete();
+    }, transitionDelay);
+
+    timersRef.current.push(sparkleTimer, completeTimer);
+  }, [allReleased, onBurst, onComplete, prefersReducedMotion]);
+
   const releaseSingle = (lantern: SkyLantern, clientX?: number, clientY?: number) => {
-    if (releasedIds.includes(lantern.id)) return;
-    setReleasedIds((prev) => [...prev, lantern.id]);
+    if (releasedIds.includes(lantern.id) || transitionStartedRef.current) return;
+    setReleasedIds((prev) => (prev.includes(lantern.id) ? prev : [...prev, lantern.id]));
     setActiveWhisper(lantern.whisper);
     audioEngine.playLanternRelease();
     onBurst(
       'gold',
       clientX ?? (window.innerWidth * lantern.xPercent) / 100,
       clientY ?? window.innerHeight * 0.65,
-      26,
+      28,
     );
   };
 
   const releaseAllRemaining = () => {
+    if (autoReleasingRef.current || allReleased) return;
     const remaining = SKY_LANTERNS.filter((l) => !releasedIds.includes(l.id));
     if (remaining.length === 0) return;
 
+    autoReleasingRef.current = true;
+
     remaining.forEach((lantern, idx) => {
-      window.setTimeout(() => {
+      const tId = window.setTimeout(() => {
         setReleasedIds((prev) => (prev.includes(lantern.id) ? prev : [...prev, lantern.id]));
         setActiveWhisper(lantern.whisper);
         audioEngine.playLanternRelease();
-        onBurst('gold', (window.innerWidth * lantern.xPercent) / 100, window.innerHeight * 0.6, 22);
+        onBurst('gold', (window.innerWidth * lantern.xPercent) / 100, window.innerHeight * 0.6, 24);
       }, idx * 280);
+      timersRef.current.push(tId);
     });
-
-    window.setTimeout(() => {
-      audioEngine.playCelebration();
-      onBurst('hearts', window.innerWidth / 2, window.innerHeight * 0.48, 34);
-    }, remaining.length * 280 + 250);
   };
 
   return (
     <div className="min-h-[88dvh] flex flex-col items-center justify-between text-center px-4 py-5 select-none">
-      {/* Header */}
+      {/* Header matching Reference 1 */}
       <div className="pt-2">
         <p className="text-[11px] tracking-[0.26em] uppercase text-amber-300/90 font-semibold mb-1">
           Final Chapter
@@ -89,42 +118,17 @@ export function LanternReleaseScene({
       <div className="relative w-full h-[360px] sm:h-[390px] my-2 overflow-visible flex flex-col items-center justify-center">
         {/* Whispering Romantic Text as Lanterns Rise */}
         <AnimatePresence mode="wait">
-          {!allReleased && activeWhisper && (
+          {activeWhisper && (
             <motion.p
               key={activeWhisper}
               initial={{ opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -12 }}
-              transition={{ duration: 0.4 }}
+              transition={{ duration: 0.45 }}
               className="font-display italic text-2xl sm:text-3xl font-semibold text-amber-100 tracking-wide drop-shadow-[0_4px_20px_rgba(251,191,36,0.45)] px-4"
             >
               {activeWhisper}
             </motion.p>
-          )}
-        </AnimatePresence>
-
-        {/* Cinematic Finale Card after all lanterns fly */}
-        <AnimatePresence>
-          {allReleased && (
-            <motion.div
-              initial={{ opacity: 0, y: 20, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{ duration: 0.65, delay: 0.3, ease: [0.16, 1, 0.3, 1] }}
-              className="relative z-20 max-w-sm rounded-3xl bg-[#180d33]/85 border border-amber-300/35 p-6 shadow-[0_20px_50px_rgba(8,6,26,0.65)]"
-            >
-              <p className="text-[11px] tracking-[0.26em] uppercase text-amber-300 font-semibold mb-2">
-                Make a wish and let it fly.
-              </p>
-              <h2 className="font-display text-3xl sm:text-4xl font-semibold text-white mb-3">
-                Happy Birthday, {recipientName || 'My Love'}
-              </h2>
-              <p className="text-xs sm:text-sm text-amber-50/90 leading-relaxed mb-4">
-                {finaleMessage}
-              </p>
-              <p className="font-display italic text-lg text-rose-300">
-                Forever yours, {senderName || 'Your Special Someone'} ♥
-              </p>
-            </motion.div>
           )}
         </AnimatePresence>
 
@@ -135,24 +139,34 @@ export function LanternReleaseScene({
             <motion.button
               key={lantern.id}
               type="button"
+              disabled={isReleased}
               onClick={(e) => releaseSingle(lantern, e.clientX, e.clientY)}
               initial={{ y: 0, x: 0, opacity: 1, scale: 1 }}
               animate={
                 isReleased
-                  ? {
-                      y: -460 - idx * 35,
-                      x: [0, lantern.swayOffset, -lantern.swayOffset * 0.6, lantern.swayOffset * 0.4],
-                      scale: [1, 0.92, 0.7, 0.55],
-                      opacity: [1, 1, 0.85, 0],
-                    }
-                  : {
-                      y: [0, -8, 0],
-                    }
+                  ? prefersReducedMotion
+                    ? { y: -180, opacity: 0 }
+                    : {
+                        y: -470 - idx * 35,
+                        x: [
+                          0,
+                          lantern.swayOffset,
+                          -lantern.swayOffset * 0.6,
+                          lantern.swayOffset * 0.4,
+                        ],
+                        scale: [1, 0.96, 0.72, 0.5],
+                        opacity: [1, 1, 0.9, 0],
+                      }
+                  : prefersReducedMotion
+                    ? { y: 0 }
+                    : {
+                        y: [0, -8, 0],
+                      }
               }
               transition={
                 isReleased
                   ? {
-                      duration: 4.6,
+                      duration: prefersReducedMotion ? 0.9 : 3.6,
                       ease: [0.22, 1, 0.36, 1],
                     }
                   : {
@@ -166,11 +180,19 @@ export function LanternReleaseScene({
                 bottom: '12px',
               }}
               aria-label={`Release wish lantern ${lantern.id}`}
-              className="absolute -translate-x-1/2 z-10 cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 rounded-2xl p-1"
+              className={`absolute -translate-x-1/2 z-10 rounded-2xl p-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+                isReleased ? 'pointer-events-none' : 'cursor-pointer group'
+              }`}
             >
               <div className="relative flex flex-col items-center">
-                {/* Warm outer halo */}
-                <div className="absolute -inset-2 rounded-full bg-amber-400/25 blur-xl group-hover:bg-amber-300/40 transition-colors" />
+                {/* Warm outer halo (brightens when lit/released) */}
+                <div
+                  className={`absolute -inset-2 rounded-full blur-xl transition-all duration-500 ${
+                    isReleased
+                      ? 'bg-amber-300/55 scale-125'
+                      : 'bg-amber-400/25 group-hover:bg-amber-300/40'
+                  }`}
+                />
 
                 <svg
                   width="64"
@@ -180,7 +202,14 @@ export function LanternReleaseScene({
                   className="relative drop-shadow-[0_0_18px_rgba(251,191,36,0.65)] group-hover:scale-105 transition-transform"
                 >
                   <defs>
-                    <linearGradient id={`skyLantern-${lantern.id}`} x1="10" y1="6" x2="54" y2="66" gradientUnits="userSpaceOnUse">
+                    <linearGradient
+                      id={`skyLantern-${lantern.id}`}
+                      x1="10"
+                      y1="6"
+                      x2="54"
+                      y2="66"
+                      gradientUnits="userSpaceOnUse"
+                    >
                       <stop offset="0%" stopColor="#fef3c7" />
                       <stop offset="45%" stopColor="#fbbf24" />
                       <stop offset="100%" stopColor="#ea580c" />
@@ -203,14 +232,17 @@ export function LanternReleaseScene({
                   <ellipse cx="32" cy="62" rx="12" ry="3.2" fill="#7c2d12" />
                   {/* Inner glowing flame */}
                   <ellipse cx="32" cy="54" rx="7" ry="9" fill="#fffbeb" opacity="0.92" />
-                  <path
-                    d="M32 45C35 50 36 55 32 58C28 55 29 50 32 45Z"
-                    fill="#f97316"
-                  />
-                  {/* Spark trail */}
-                  <circle cx="32" cy="71" r="1.8" fill="#fde68a" opacity="0.85" />
-                  <circle cx="28" cy="76" r="1.2" fill="#fde68a" opacity="0.5" />
-                  <circle cx="36" cy="75" r="1.2" fill="#fde68a" opacity="0.55" />
+                  <path d="M32 45C35 50 36 55 32 58C28 55 29 50 32 45Z" fill="#f97316" />
+                  {/* Subtle golden particle trail */}
+                  <circle cx="32" cy="71" r="1.8" fill="#fde68a" opacity={isReleased ? 1 : 0.85} />
+                  <circle cx="28" cy="76" r="1.2" fill="#fde68a" opacity={isReleased ? 0.85 : 0.5} />
+                  <circle cx="36" cy="75" r="1.2" fill="#fde68a" opacity={isReleased ? 0.85 : 0.55} />
+                  {isReleased && (
+                    <>
+                      <circle cx="30" cy="82" r="1.1" fill="#fbbf24" opacity="0.7" />
+                      <circle cx="34" cy="85" r="0.9" fill="#fef3c7" opacity="0.6" />
+                    </>
+                  )}
                 </svg>
               </div>
             </motion.button>
@@ -218,9 +250,17 @@ export function LanternReleaseScene({
         })}
       </div>
 
-      {/* Bottom Controls */}
-      <div className="w-full max-w-sm pb-2">
-        {!allReleased ? (
+      {/* Bottom Controls & Release Progress */}
+      <div className="w-full max-w-sm pb-2 flex flex-col items-center gap-2.5">
+        {releasedIds.length > 0 && (
+          <p className="text-[11px] tracking-[0.2em] uppercase text-amber-200/75 tabular-nums">
+            {isCompleting
+              ? 'All 4 wishes glowing in the sky...'
+              : `${releasedIds.length} of ${SKY_LANTERNS.length} wishes released`}
+          </p>
+        )}
+
+        {!allReleased && (
           <button
             type="button"
             onClick={releaseAllRemaining}
@@ -229,24 +269,6 @@ export function LanternReleaseScene({
             <Flame className="w-4 h-4" />
             Release The Lanterns
           </button>
-        ) : (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="flex items-center justify-center"
-          >
-            <button
-              type="button"
-              onClick={() => {
-                audioEngine.playKeyTap(2);
-                onReplay();
-              }}
-              className="w-full min-h-[50px] px-6 rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-rose-400 text-[#1d0f2e] font-semibold text-xs tracking-[0.18em] uppercase shadow-[0_10px_28px_rgba(245,197,94,0.42)] hover:brightness-105 active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Play Again
-            </button>
-          </motion.div>
         )}
       </div>
     </div>

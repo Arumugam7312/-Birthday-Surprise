@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { SceneId } from '../types/birthday';
+import { PastelPinkBackdrop } from './scenes/PastelPinkBackdrop';
 
 interface AtmosphericBackdropProps {
   scene: SceneId;
@@ -31,8 +32,15 @@ function seededRandom(seed: number): number {
 }
 
 export function AtmosphericBackdrop({ scene }: AtmosphericBackdropProps) {
+  const isPastelScene =
+    scene === 'greetingCard' || scene === 'balloons' || scene === 'letter';
   const isLakeScene = scene === 'reveal';
-  const isWarmSunset = scene === 'reveal' || scene === 'wishes' || scene === 'lanterns';
+  const isWarmSunset =
+    scene === 'reveal' ||
+    scene === 'wishes' ||
+    scene === 'lanterns' ||
+    scene === 'oneLastThing' ||
+    scene === 'finalBirthday';
 
   const stars = useMemo<StarItem[]>(() => {
     return Array.from({ length: 58 }, (_, i) => ({
@@ -57,6 +65,10 @@ export function AtmosphericBackdrop({ scene }: AtmosphericBackdropProps) {
       opacity: 0.45 + seededRandom(i + 1101) * 0.35,
     }));
   }, []);
+
+  if (isPastelScene) {
+    return <PastelPinkBackdrop />;
+  }
 
   return (
     <div

@@ -12,6 +12,7 @@ interface BackgroundAudioProps {
   onTogglePlay: () => void;
   isFullscreen: boolean;
   onToggleFullscreen: () => void;
+  isLightBackdrop?: boolean;
 }
 
 export function BackgroundAudio({
@@ -23,6 +24,7 @@ export function BackgroundAudio({
   onTogglePlay,
   isFullscreen,
   onToggleFullscreen,
+  isLightBackdrop = false,
 }: BackgroundAudioProps) {
   useEffect(() => {
     audioEngine.setTheme(musicTheme, customAudioDataUrl);
@@ -31,6 +33,10 @@ export function BackgroundAudio({
   useEffect(() => {
     audioEngine.setMuted(isMuted);
   }, [isMuted]);
+
+  const btnStyle = isLightBackdrop
+    ? 'bg-[#5c1638]/75 hover:bg-[#5c1638]/90 border-[#5c1638]/25 text-white shadow-md'
+    : 'bg-white/10 hover:bg-white/20 border-white/15 text-amber-100';
 
   return (
     <>
@@ -41,7 +47,7 @@ export function BackgroundAudio({
           onClick={onToggleMute}
           title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
           aria-label={isMuted ? 'Unmute Sound' : 'Mute Sound'}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-amber-100 transition-colors cursor-pointer"
+          className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border transition-colors cursor-pointer ${btnStyle}`}
         >
           {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
         </button>
@@ -51,7 +57,7 @@ export function BackgroundAudio({
           onClick={onToggleFullscreen}
           title={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
           aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
-          className="min-h-[44px] min-w-[44px] hidden sm:flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-amber-100 transition-colors cursor-pointer"
+          className={`min-h-[44px] min-w-[44px] hidden sm:flex items-center justify-center rounded-full border transition-colors cursor-pointer ${btnStyle}`}
         >
           {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
         </button>
@@ -64,7 +70,7 @@ export function BackgroundAudio({
           onClick={onTogglePlay}
           title={isPlaying ? 'Pause Music' : 'Play Music'}
           aria-label={isPlaying ? 'Pause Music' : 'Play Music'}
-          className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-amber-100 transition-colors cursor-pointer"
+          className={`min-h-[44px] min-w-[44px] flex items-center justify-center rounded-full border transition-colors cursor-pointer ${btnStyle}`}
         >
           {isPlaying ? <Pause className="w-4 h-4" /> : <Music className="w-4 h-4" />}
         </button>
